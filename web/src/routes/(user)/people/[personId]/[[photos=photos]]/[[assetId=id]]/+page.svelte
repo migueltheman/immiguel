@@ -13,7 +13,6 @@
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
-  import FavoriteAction from '#lib/components/timeline/actions/FavoriteAction.svelte';
   import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { PersonPageViewMode, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
@@ -31,7 +30,6 @@
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { getPersonActions } from '#lib/services/person.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { websocketEvents } from '#lib/stores/websocket.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { withUpdateStrategy } from '#lib/utils/person.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
@@ -77,7 +75,7 @@
   const altNames = $derived([
     ...new Set(person.otherPeople.map(({ name }) => name ?? '').filter((name) => !!name && name !== person.name)),
   ]);
-  let thumbnailData = $derived(getPeopleThumbnailUrl(person));
+  const thumbnailData = $derived(getPeopleThumbnailUrl(person));
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   const options = $derived({ visibility: AssetVisibility.Timeline, personId: person.id, withPartners: true });
@@ -112,12 +110,6 @@
     if (action === 'merge') {
       viewMode = PersonPageViewMode.MERGE_PEOPLE;
     }
-
-    return websocketEvents.on('on_person_thumbnail', (personId: string) => {
-      if (person.id === personId) {
-        thumbnailData = getPeopleThumbnailUrl(person, Date.now().toString());
-      }
-    });
   });
 
   const handleEscape = async () => {
@@ -490,10 +482,8 @@
       <SelectAllAssets {timelineManager} assetInteraction={assetMultiSelectManager} />
 
       <ActionButton action={Actions.AddToAlbum} />
-      <FavoriteAction
-        removeFavorite={assetMultiSelectManager.isAllFavorite}
-        onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
-      />
+      <ActionButton action={Actions.Favorite} />
+      <ActionButton action={Actions.Unfavorite} />
       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
         <DownloadAction menuItem filename={person.name || 'immich'} />
         <MenuOption
