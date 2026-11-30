@@ -47,17 +47,17 @@
     <Text>
       <FormatMessage key="support_ensure_latest">
         {#snippet children({ message })}
-          <Link href="https://github.com/SirEntr0pyy/immiguel/releases">{message}</Link>
+          <Link href="https://github.com/migueltheman/immiguel/releases">{message}</Link>
         {/snippet}
       </FormatMessage>
     </Text>
 
     <Stack class="mt-5">
       {@render link(ExternalRoute.docs(), mdiInformationOutline, $t('documentation'))}
-      {@render link('https://github.com/SirEntr0pyy/immiguel/', mdiGithub, $t('source'))}
+      {@render link('https://github.com/migueltheman/immiguel/', mdiGithub, $t('source'))}
       {@render link('https://discord.immich.app', siDiscord, $t('discord'))}
       {@render link(
-        'https://github.com/SirEntr0pyy/immiguel/issues',
+        'https://github.com/migueltheman/immiguel/issues',
         mdiBugOutline,
         $t('bugs_and_feature_requests'),
       )}

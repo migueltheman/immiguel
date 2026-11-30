@@ -49,7 +49,7 @@ export class ServerService extends BaseService {
 
     return {
       version,
-      versionUrl: `https://github.com/SirEntr0pyy/immiguel/releases/tag/${version}`,
+      versionUrl: `https://github.com/migueltheman/immiguel/releases/tag/${version}`,
       licensed: !!licensed,
       ...buildMetadata,
       ...buildVersions,
@@ -57,7 +57,7 @@ export class ServerService extends BaseService {
   }
 
   getApkLinks(): ServerApkLinksDto {
-    const baseUrl = `https://github.com/SirEntr0pyy/immiguel/releases/latest/download`;
+    const baseUrl = `https://github.com/migueltheman/immiguel/releases/latest/download`;
     return {
       arm64v8a: `${baseUrl}/immiguel.apk`,
       armeabiv7a: `${baseUrl}/immiguel.apk`,

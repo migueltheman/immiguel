@@ -119,18 +119,18 @@ echo "🚀 Publishing release $TAG to GitHub..."
 git tag -f "$TAG" HEAD 2>/dev/null || true
 git push -f origin "$TAG" 2>/dev/null || true
 
-if gh release view "$TAG" -R SirEntr0pyy/immiguel >/dev/null 2>&1; then
+if gh release view "$TAG" -R migueltheman/immiguel >/dev/null 2>&1; then
   echo "Release $TAG already exists. Uploading/overwriting APK asset..."
-  gh release upload "$TAG" "$OUT_APK" --clobber -R SirEntr0pyy/immiguel
+  gh release upload "$TAG" "$OUT_APK" --clobber -R migueltheman/immiguel
 else
   echo "Creating new GitHub Release $TAG..."
-  gh release create "$TAG" "$OUT_APK" -R SirEntr0pyy/immiguel \
+  gh release create "$TAG" "$OUT_APK" -R migueltheman/immiguel \
     --title "Immiguel $TAG" \
     --notes "### Immiguel Release $TAG
 
 - **Android APK**: \`immiguel.apk\` (with native 50 MB chunked uploads)
-- **Docker Image**: \`ghcr.io/sirentr0pyy/immiguel-server:latest\`
+- **Docker Image**: \`ghcr.io/migueltheman/immiguel-server:latest\`
 - Built locally on 16-core machine."
 fi
 
-echo "🎉 Done! Release published: https://github.com/SirEntr0pyy/immiguel/releases/tag/$TAG"
+echo "🎉 Done! Release published: https://github.com/migueltheman/immiguel/releases/tag/$TAG"

@@ -125,7 +125,7 @@ jobs:
           sed -i 's/applicationId "app.alextran.immich"/applicationId "com.sirentr0pyy.immiguel"/' mobile/android/app/build.gradle
 
           # 3. Preserve custom version checker URL
-          sed -i "s|url:.*version.*immich\.cloud.*|url: process.env.IMMICH_VERSION_CHECK_URL ?? 'https://api.github.com/repos/SirEntr0pyy/immiguel/releases/latest',|" server/src/repositories/config.repository.ts
+          sed -i "s|url:.*version.*immich\.cloud.*|url: process.env.IMMICH_VERSION_CHECK_URL ?? 'https://api.github.com/repos/migueltheman/immiguel/releases/latest',|" server/src/repositories/config.repository.ts
 
           # Commit any adjustments if modified
           if ! git diff --quiet; then

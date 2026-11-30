@@ -1,10 +1,10 @@
 <p align="center"> 
   <br/>
   <a href="https://opensource.org/license/agpl-v3"><img src="https://img.shields.io/badge/License-AGPL_v3-blue.svg?color=3F51B5&style=for-the-badge&label=License&logoColor=000000&labelColor=ececec" alt="License: AGPLv3"></a>
-  <a href="https://github.com/SirEntr0pyy/immiguel/actions/workflows/build-immiguel.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/SirEntr0pyy/immiguel/build-immiguel.yml?branch=main&style=for-the-badge&label=Build%20Immiguel&logo=github&logoColor=000000&labelColor=ececec" alt="Build Status"/>
+  <a href="https://github.com/migueltheman/immiguel/actions/workflows/build-immiguel.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/migueltheman/immiguel/build-immiguel.yml?branch=main&style=for-the-badge&label=Build%20Immiguel&logo=github&logoColor=000000&labelColor=ececec" alt="Build Status"/>
   </a>
-  <a href="https://github.com/SirEntr0pyy/immiguel/pkgs/container/immiguel-server">
+  <a href="https://github.com/migueltheman/immiguel/pkgs/container/immiguel-server">
     <img src="https://img.shields.io/badge/Docker-ghcr.io-blue?style=for-the-badge&logo=docker&logoColor=000000&labelColor=ececec" alt="Docker Image"/>
   </a>
   <br/>
@@ -30,7 +30,7 @@
 > [!IMPORTANT]
 > - **Chunked Uploads**: Files larger than 50&nbsp;MB are sliced and uploaded incrementally with pause/resume capabilities, preventing `HTTP 413 (Payload Too Large)` errors behind Cloudflare.
 > - **Android Focused**: iOS support and related dependencies have been cleanly removed to streamline builds and maintenance.
-> - **Ready-to-use Docker Image**: Available at `ghcr.io/sirentr0pyy/immiguel-server:latest`.
+> - **Ready-to-use Docker Image**: Available at `ghcr.io/migueltheman/immiguel-server:latest`.
 > - **Release APK**: Built automatically and published as an artifact in GitHub Actions (`immiguel.apk`).
 
 > [!WARNING]
@@ -50,7 +50,7 @@ name: immich
 services:
   immich-server:
     container_name: immich_server
-    image: ghcr.io/sirentr0pyy/immiguel-server:latest # <--- Only this image is from Immiguel
+    image: ghcr.io/migueltheman/immiguel-server:latest # <--- Only this image is from Immiguel
     volumes:
       - ${UPLOAD_LOCATION}:/data
       - /etc/localtime:/etc/localtime:ro
@@ -106,7 +106,7 @@ volumes:
 If you already have official Immich running, you do **not** need to recreate your database or change your volumes. Simply change the `immich-server` image in your existing `docker-compose.yml`:
 ```diff
 - image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
-+ image: ghcr.io/sirentr0pyy/immiguel-server:latest
++ image: ghcr.io/migueltheman/immiguel-server:latest
 ```
 And apply the change:
 ```bash

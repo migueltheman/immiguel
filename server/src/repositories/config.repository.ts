@@ -341,7 +341,7 @@ const getEnv = (): EnvData => {
     licensePublicKey: isProd ? productionKeys : stagingKeys,
 
     versionCheck: {
-      url: process.env.IMMICH_VERSION_CHECK_URL ?? 'https://api.github.com/repos/SirEntr0pyy/immiguel/releases/latest',
+      url: process.env.IMMICH_VERSION_CHECK_URL ?? 'https://api.github.com/repos/migueltheman/immiguel/releases/latest',
     },
 
     network: {

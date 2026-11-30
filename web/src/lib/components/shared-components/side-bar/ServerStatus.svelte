@@ -20,7 +20,7 @@
 
   const info = $derived(queries.about.data);
   const versions = $derived(queries.history.data ?? []);
-  let isMain = $derived(info?.sourceRef === 'main' && (info.repository === 'SirEntr0pyy/immiguel' || info.repository === 'immich-app/immich'));
+  let isMain = $derived(info?.sourceRef === 'main' && (info.repository === 'migueltheman/immiguel' || info.repository === 'immich-app/immich'));
   let version = $derived($serverVersion ? semverToName($serverVersion) : null);
 
   const getReleaseInfo = (release?: ReleaseEventV1) => {
@@ -35,7 +35,7 @@
       return;
     }
 
-    return { availableVersion, releaseUrl: `https://github.com/SirEntr0pyy/immiguel/releases/tag/${availableVersion}` };
+    return { availableVersion, releaseUrl: `https://github.com/migueltheman/immiguel/releases/tag/${availableVersion}` };
   };
 
   const releaseInfo = $derived(getReleaseInfo(releaseManager.value));
