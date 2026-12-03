@@ -59,16 +59,31 @@ jobs:
           git merge upstream/main -m "chore(sync): sync with upstream immich-app/immich" || true
 
           # Auto-resolve known customized files by preserving Immiguel versions
-          if git status --porcelain | grep -q 'README.md'; then
-            echo "Preserving Immiguel README.md..."
-            git checkout --ours README.md
-            git add README.md
-          fi
+          for file in \
+            README.md \
+            .github/workflows/codeql-analysis.yml \
+            .github/workflows/org-zizmor.yml \
+            web/static/icon.svg \
+            web/static/favicon.ico \
+            web/static/apple-icon-180.png \
+            web/static/manifest-icon-192.maskable.png \
+            web/static/manifest-icon-512.maskable.png \
+            mobile/assets/immich-logo.svg \
+            mobile/assets/immich-logo.png \
+            mobile/assets/immich-logo-w-bg.png \
+            mobile/assets/immich-logo-w-bg-android.png \
+            mobile/assets/immich-logo-android-adaptive-icon.png; do
+            if git status --porcelain -- "$file" | grep -qE '^(UU|AA|UD|DU) '; then
+              echo "Preserving Immiguel version of $file..."
+              git checkout --ours -- "$file"
+              git add -- "$file"
+            fi
+          done
 
-          # Auto-resolve files deleted in Immiguel that upstream modified (DU)
-          git status --porcelain | grep '^DU ' | awk '{print $2}' | while read -r file; do
-            echo "Removing deleted file modified by upstream: $file"
-            git rm -f "$file" || rm -f "$file"
+          # Auto-resolve files deleted in Immiguel (DU) or deleted in upstream (UD)
+          git status --porcelain | grep -E '^(DU|UD) ' | awk '{print $2}' | while read -r file; do
+            echo "Removing deleted conflict file: $file"
+            git rm -f -- "$file" || rm -f -- "$file"
           done
 
           # Ensure iOS stays completely removed
