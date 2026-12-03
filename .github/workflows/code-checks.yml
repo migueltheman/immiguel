@@ -14,19 +14,21 @@ jobs:
   type-check:
     name: TypeScript & Linters
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/immich-app/base-server-dev:202612011108@sha256:9035fda1d757dd24b2d98dd23e9d36e4b83989439708e87b2dd8dd81cb50bbc6
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - name: Setup Mise
+        uses: jdx/mise-action@v5
         with:
-          node-version: 24
+          install: false
+          cache: true
+          monorepo: false
 
-      - name: Enable Corepack & pnpm
-        run: |
-          corepack enable
-          corepack prepare pnpm@latest --activate
+      - name: Install Node, pnpm & Rust
+        run: mise install --locked node pnpm rust
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

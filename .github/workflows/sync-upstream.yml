@@ -142,6 +142,12 @@ jobs:
           # 3. Preserve custom version checker URL
           sed -i "s|url:.*version.*immich\.cloud.*|url: process.env.IMMICH_VERSION_CHECK_URL ?? 'https://api.github.com/repos/migueltheman/immiguel/releases/latest',|" server/src/repositories/config.repository.ts
 
+          # 4. Keep base-server-dev container image synced in code-checks.yml
+          BASE_IMAGE=$(grep -m1 '^FROM ghcr.io/immich-app/base-server-dev:' server/Dockerfile | sed -E 's/^FROM ([^ ]+) .*/\1/')
+          if [ -n "$BASE_IMAGE" ]; then
+            sed -i "s|image: ghcr.io/immich-app/base-server-dev:.*|image: ${BASE_IMAGE}|" .github/workflows/code-checks.yml
+          fi
+
           # Commit any adjustments if modified
           if ! git diff --quiet; then
             git commit -am "chore(immiguel): preserve Immiguel principles (no iOS, isolated package ID, custom update check)"
