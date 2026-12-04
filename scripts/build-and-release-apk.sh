@@ -30,7 +30,7 @@ if [ -z "$VERSION" ]; then
   VERSION=$(date +"%Y.%m.%d")
 fi
 
-BUILD_NUMBER=$(date +"%-d")
+BUILD_NUMBER=$(date +"%Y%m%d")
 # Synchronize mobile/pubspec.yaml with today's date
 if [ -f "mobile/pubspec.yaml" ]; then
   sed -i -E "s/^version: .*/version: ${VERSION}+${BUILD_NUMBER}/" mobile/pubspec.yaml
@@ -103,6 +103,9 @@ else
   exit 1
 fi
 
+rm -rf "$ROOT_DIR/mobile/ios"
+git -C "$ROOT_DIR" checkout -- mobile/pubspec.yaml 2>/dev/null || true
+
 # 6. Publish to GitHub Releases
 if [ "$NO_PUBLISH" = true ]; then
   echo "ℹ️ Skipping publish as requested (--no-publish)."
@@ -119,18 +122,32 @@ echo "🚀 Publishing release $TAG to GitHub..."
 git tag -f "$TAG" HEAD 2>/dev/null || true
 git push -f origin "$TAG" 2>/dev/null || true
 
-if gh release view "$TAG" -R migueltheman/immiguel >/dev/null 2>&1; then
-  echo "Release $TAG already exists. Uploading/overwriting APK asset..."
-  gh release upload "$TAG" "$OUT_APK" --clobber -R migueltheman/immiguel
-else
-  echo "Creating new GitHub Release $TAG..."
-  gh release create "$TAG" "$OUT_APK" -R migueltheman/immiguel \
-    --title "Immiguel $TAG" \
-    --notes "### Immiguel Release $TAG
+NOTES="### Immiguel Release $TAG
 
 - **Android APK**: \`immiguel.apk\` (with native 50 MB chunked uploads)
 - **Docker Image**: \`ghcr.io/migueltheman/immiguel-server:latest\`
 - Built locally on 16-core machine."
+
+if ! gh release view "$TAG" -R migueltheman/immiguel >/dev/null 2>&1; then
+  echo "Creating new GitHub Release $TAG..."
+  gh release create "$TAG" -R migueltheman/immiguel --title "Immiguel $TAG" --notes "$NOTES"
+fi
+
+echo "Uploading APK asset to release $TAG..."
+if ! gh release upload "$TAG" "$OUT_APK" --clobber -R migueltheman/immiguel; then
+  echo "⚠️ gh upload failed, retrying via curl (IPv4 + HTTP/1.1)..."
+  REL_ID=$(gh api "repos/migueltheman/immiguel/releases/tags/${TAG}" --jq '.id')
+  ASSET_ID=$(gh api "repos/migueltheman/immiguel/releases/tags/${TAG}" --jq '.assets[] | select(.name=="immiguel.apk") | .id' || true)
+  if [ -n "$ASSET_ID" ]; then
+    gh api -X DELETE "repos/migueltheman/immiguel/releases/assets/${ASSET_ID}" >/dev/null || true
+  fi
+  curl -4 --http1.1 --fail-with-body --progress-bar --speed-time 30 --speed-limit 1000 \
+    -X POST \
+    -H "Authorization: Bearer $(gh auth token)" \
+    -H "Accept: application/vnd.github+json" \
+    -H "Content-Type: application/vnd.android.package-archive" \
+    -T "$OUT_APK" \
+    "https://uploads.github.com/repos/migueltheman/immiguel/releases/${REL_ID}/assets?name=immiguel.apk" >/dev/null
 fi
 
 echo "🎉 Done! Release published: https://github.com/migueltheman/immiguel/releases/tag/$TAG"
