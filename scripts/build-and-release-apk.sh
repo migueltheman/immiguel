@@ -25,9 +25,11 @@ for arg in "$@"; do
   fi
 done
 
-# If no version is specified, dynamically use current execution date (e.g. 2026.11.24)
+# If no version is specified, dynamically use current execution date without leading zeros (SemVer-valid CalVer, e.g. 2026.12.4)
 if [ -z "$VERSION" ]; then
-  VERSION=$(date +"%Y.%m.%d")
+  VERSION=$(date +"%Y.%-m.%-d")
+else
+  VERSION=$(echo "$VERSION" | sed -E 's/\.0+([0-9])/.\1/g')
 fi
 
 BUILD_NUMBER=$(date +"%Y%m%d")

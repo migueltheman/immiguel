@@ -43,10 +43,12 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
-            VERSION=$(date +'%Y.%m.%d')
+            VERSION=$(date +'%Y.%-m.%-d')
           fi
+          VERSION=$(echo "$VERSION" | sed -E 's/\.0+([0-9])/.\1/g')
           echo "IMMIGUEL_VERSION=${VERSION}" >> "$GITHUB_ENV"
-          sed -i 's/"version": "[^"]*"/"version": "'"${VERSION}"'"/' package.json server/package.json
+          sed -i '0,/"version": "[^"]*"/s//"version": "'"${VERSION}"'"/' package.json
+          sed -i '0,/"version": "[^"]*"/s//"version": "'"${VERSION}"'"/' server/package.json
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
