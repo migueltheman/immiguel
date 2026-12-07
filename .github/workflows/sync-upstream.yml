@@ -100,6 +100,92 @@ jobs:
             git add server/src/schema/migrations/ORDER
           fi
 
+          # Auto-resolve version-only conflicts in package manifests (taking upstream version; CI/scripts stamp CalVer at build time)
+          for file in package.json server/package.json mobile/pubspec.yaml; do
+            if git status --porcelain -- "$file" | grep -qE '^(UU|AA) '; then
+              echo "Resolving version-only conflicts in $file..."
+              if python3 - "$file" << 'PYEOF'
+          import re, sys
+          path = sys.argv[1]
+          txt = open(path).read()
+          def repl(m):
+              ours, theirs = m.group(1), m.group(2)
+              if all(line.strip().startswith(('"version":', 'version:')) for line in ours.splitlines() + theirs.splitlines() if line.strip()):
+                  return theirs
+              return m.group(0)
+          new_txt = re.sub(r'<<<<<<< HEAD\n(.*?)=======\n(.*?)>>>>>>> [^\n]+\n', repl, txt, flags=re.S)
+          open(path, 'w').write(new_txt)
+          if '<<<<<<< ' in new_txt:
+              sys.exit(2)
+          PYEOF
+              then
+                git add -- "$file"
+              fi
+            fi
+          done
+
+          # Auto-resolve OpenAPI spec via 3-way JSON merge when both sides add distinct schemas/endpoints
+          if git status --porcelain -- open-api/immich-openapi-specs.json | grep -qE '^(UU|AA) '; then
+            echo "Performing 3-way JSON merge on open-api/immich-openapi-specs.json..."
+            if python3 - << 'PYEOF'
+          import json, subprocess, sys
+          def load_stage(stage):
+              return json.loads(subprocess.check_output(['git', 'show', f':{stage}:open-api/immich-openapi-specs.json'], text=True))
+          def merge3(base, ours, theirs):
+              if ours == theirs:
+                  return True, ours
+              if ours == base:
+                  return True, theirs
+              if theirs == base:
+                  return True, ours
+              if isinstance(base, dict) and isinstance(ours, dict) and isinstance(theirs, dict):
+                  res = {}
+                  ordered_keys = list(theirs.keys())
+                  for k in ours:
+                      if k not in theirs:
+                          ordered_keys.append(k)
+                  if all(k in theirs or k in ours for k in ordered_keys) and set(theirs) != set(ordered_keys):
+                      if ordered_keys == list(theirs.keys()) + [k for k in ours if k not in theirs]:
+                          pass
+                  for k in ordered_keys:
+                      in_b, in_o, in_t = k in base, k in ours, k in theirs
+                      if in_b and in_o and in_t:
+                          ok, val = merge3(base[k], ours[k], theirs[k])
+                          if not ok:
+                              return False, None
+                          res[k] = val
+                      elif not in_b and in_o and in_t:
+                          ok, val = merge3({}, ours[k], theirs[k])
+                          if not ok:
+                              return False, None
+                          res[k] = val
+                      elif in_b and not in_o and in_t:
+                          if base[k] == theirs[k]:
+                              continue
+                          return False, None
+                      elif in_b and in_o and not in_t:
+                          if base[k] == ours[k]:
+                              continue
+                          return False, None
+                      elif not in_b and in_o:
+                          res[k] = ours[k]
+                      elif not in_b and in_t:
+                          res[k] = theirs[k]
+                  return True, res
+              return False, None
+          base, ours, theirs = load_stage(1), load_stage(2), load_stage(3)
+          ok, merged = merge3(base, ours, theirs)
+          if not ok:
+              sys.exit(1)
+          open('open-api/immich-openapi-specs.json', 'w').write(json.dumps(merged, indent=2, ensure_ascii=False) + '\n')
+          PYEOF
+            then
+              git add open-api/immich-openapi-specs.json
+            else
+              echo "3-way JSON merge had conflicting leaf keys in open-api/immich-openapi-specs.json"
+            fi
+          fi
+
           # If any unmerged files remain
           UNMERGED=$(git status --porcelain | grep -E '^(DD|AU|UD|UA|DU|AA|UU) ' || true)
           if [ -n "$UNMERGED" ]; then
