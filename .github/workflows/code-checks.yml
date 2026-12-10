@@ -11,11 +11,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  prepare:
+    name: Resolve Base Image
+    runs-on: ubuntu-latest
+    outputs:
+      base_image: ${{ steps.image.outputs.base_image }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Read base-server-dev image from server/Dockerfile
+        id: image
+        run: |
+          BASE_IMAGE=$(grep -m1 '^FROM ghcr.io/immich-app/base-server-dev:' server/Dockerfile | sed -E 's/^FROM ([^ ]+) .*/\1/')
+          echo "base_image=${BASE_IMAGE}" >> "$GITHUB_OUTPUT"
+
   type-check:
     name: TypeScript & Linters
+    needs: prepare
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612011108@sha256:9035fda1d757dd24b2d98dd23e9d36e4b83989439708e87b2dd8dd81cb50bbc6
+      image: ${{ needs.prepare.outputs.base_image }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

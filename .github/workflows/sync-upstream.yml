@@ -209,6 +209,13 @@ jobs:
             exit 1
           fi
 
+          # GITHUB_TOKEN lacks 'workflows' permission, so keep .github/workflows/ identical to HEAD
+          git status --porcelain -- .github/workflows/ | awk '$1 ~ /^A/ {print $2}' | while read -r wf; do
+            echo "Removing upstream workflow file added without permission: $wf"
+            git rm -f -- "$wf" || rm -f -- "$wf"
+          done
+          git checkout HEAD -- .github/workflows/ 2>/dev/null || true
+
           # Conclude merge if in progress
           if [ -f .git/MERGE_HEAD ]; then
             git commit -m "chore(sync): sync with upstream immich-app/immich"
@@ -227,12 +234,6 @@ jobs:
 
           # 3. Preserve custom version checker URL
           sed -i "s|url:.*version.*immich\.cloud.*|url: process.env.IMMICH_VERSION_CHECK_URL ?? 'https://api.github.com/repos/migueltheman/immiguel/releases/latest',|" server/src/repositories/config.repository.ts
-
-          # 4. Keep base-server-dev container image synced in code-checks.yml
-          BASE_IMAGE=$(grep -m1 '^FROM ghcr.io/immich-app/base-server-dev:' server/Dockerfile | sed -E 's/^FROM ([^ ]+) .*/\1/')
-          if [ -n "$BASE_IMAGE" ]; then
-            sed -i "s|image: ghcr.io/immich-app/base-server-dev:.*|image: ${BASE_IMAGE}|" .github/workflows/code-checks.yml
-          fi
 
           # Commit any adjustments if modified
           if ! git diff --quiet; then
