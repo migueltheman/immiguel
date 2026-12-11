@@ -1695,7 +1695,7 @@ export type LogoutResponseDto = {
 export type PinCodeResetDto = {
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type PinCodeSetupDto = {
@@ -1703,17 +1703,17 @@ export type PinCodeSetupDto = {
     pinCode: string;
 };
 export type PinCodeChangeDto = {
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     newPinCode: string;
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type SessionUnlockDto = {
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type AuthStatusResponseDto = {
