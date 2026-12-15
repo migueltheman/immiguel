@@ -131,7 +131,7 @@ jobs:
           import json, subprocess, sys
           def load_stage(stage):
               return json.loads(subprocess.check_output(['git', 'show', f':{stage}:open-api/immich-openapi-specs.json'], text=True))
-          def merge3(base, ours, theirs):
+          def merge3(base, ours, theirs, path=''):
               if ours == theirs:
                   return True, ours
               if ours == base:
@@ -140,22 +140,17 @@ jobs:
                   return True, ours
               if isinstance(base, dict) and isinstance(ours, dict) and isinstance(theirs, dict):
                   res = {}
-                  ordered_keys = list(theirs.keys())
-                  for k in ours:
-                      if k not in theirs:
-                          ordered_keys.append(k)
-                  if all(k in theirs or k in ours for k in ordered_keys) and set(theirs) != set(ordered_keys):
-                      if ordered_keys == list(theirs.keys()) + [k for k in ours if k not in theirs]:
-                          pass
+                  ordered_keys = list(theirs.keys()) + [k for k in ours if k not in theirs]
                   for k in ordered_keys:
                       in_b, in_o, in_t = k in base, k in ours, k in theirs
+                      p = f'{path}.{k}'
                       if in_b and in_o and in_t:
-                          ok, val = merge3(base[k], ours[k], theirs[k])
+                          ok, val = merge3(base[k], ours[k], theirs[k], p)
                           if not ok:
                               return False, None
                           res[k] = val
                       elif not in_b and in_o and in_t:
-                          ok, val = merge3({}, ours[k], theirs[k])
+                          ok, val = merge3({}, ours[k], theirs[k], p)
                           if not ok:
                               return False, None
                           res[k] = val
@@ -172,6 +167,8 @@ jobs:
                       elif not in_b and in_t:
                           res[k] = theirs[k]
                   return True, res
+              if isinstance(ours, list) and isinstance(theirs, list) and path.endswith('.required'):
+                  return True, list(dict.fromkeys(theirs + ours))
               return False, None
           base, ours, theirs = load_stage(1), load_stage(2), load_stage(3)
           ok, merged = merge3(base, ours, theirs)
@@ -183,6 +180,16 @@ jobs:
               git add open-api/immich-openapi-specs.json
             else
               echo "3-way JSON merge had conflicting leaf keys in open-api/immich-openapi-specs.json"
+            fi
+          fi
+
+          # Auto-regenerate TypeScript fetch client if it conflicted and OpenAPI spec is clean
+          if git status --porcelain -- packages/sdk/src/fetch-client.ts | grep -qE '^(UU|AA) '; then
+            if ! git status --porcelain -- open-api/immich-openapi-specs.json | grep -qE '^(UU|AA) '; then
+              echo "Regenerating packages/sdk/src/fetch-client.ts from open-api/immich-openapi-specs.json..."
+              if npx --yes oazapfts@7.5.0 --optimistic --argumentStyle=object --useEnumType --allSchemas open-api/immich-openapi-specs.json packages/sdk/src/fetch-client.ts; then
+                git add packages/sdk/src/fetch-client.ts
+              fi
             fi
           fi
 
@@ -229,8 +236,9 @@ jobs:
             git rm -rf mobile/ios 2>/dev/null || true
           fi
 
-          # 2. Preserve custom Android package ID
+          # 2. Preserve custom Android package ID and app name
           sed -i 's/applicationId "app.alextran.immich"/applicationId "com.sirentr0pyy.immiguel"/' mobile/android/app/build.gradle
+          sed -i 's/resValue "string", "app_name", "Immich"/resValue "string", "app_name", "Immiguel"/' mobile/android/app/build.gradle
 
           # 3. Preserve custom version checker URL
           sed -i "s|url:.*version.*immich\.cloud.*|url: process.env.IMMICH_VERSION_CHECK_URL ?? 'https://api.github.com/repos/migueltheman/immiguel/releases/latest',|" server/src/repositories/config.repository.ts
