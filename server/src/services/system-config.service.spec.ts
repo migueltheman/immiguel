@@ -59,6 +59,17 @@ const updatedConfig = Object.freeze<SystemConfig>({
       keepLastAmount: 14,
     },
   },
+  upload: {
+    maxSize: null,
+    minSize: 1,
+    maxAppendSize: null,
+    minAppendSize: null,
+    maxAge: 259_200,
+    chunkedUpload: {
+      enabled: true,
+      maxChunkSize: 50 * 1024 * 1024,
+    },
+  },
   ffmpeg: {
     crf: 30,
     threads: 0,
@@ -155,6 +166,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     missingThumbnails: true,
     generateMemories: true,
     syncQuotaUsage: true,
+    removeStaleUploads: true,
   },
   reverseGeocoding: {
     enabled: true,
@@ -227,12 +239,6 @@ const updatedConfig = Object.freeze<SystemConfig>({
   trash: {
     enabled: true,
     days: 10,
-  },
-  upload: {
-    chunkedUpload: {
-      enabled: true,
-      maxChunkSize: 99 * 1024 * 1024,
-    },
   },
   theme: {
     customCss: '',

@@ -174,7 +174,7 @@ describe(ServerService.name, () => {
         maintenanceMode: false,
         minFaces: 3,
         chunkedUploadEnabled: true,
-        chunkedUploadMaxChunkSize: 99 * 1024 * 1024,
+        chunkedUploadMaxChunkSize: 50 * 1024 * 1024,
       });
       expect(mocks.systemMetadata.get).toHaveBeenCalled();
     });

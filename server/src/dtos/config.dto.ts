@@ -186,6 +186,33 @@ const AdminConfigSchemaWithVisibility = z
           .meta({ id: 'AdminConfigDatabaseBackupDto' }),
       })
       .meta({ id: 'AdminConfigBackupsDto' }),
+    upload: z
+      .object({
+        maxSize: z.int().min(1).nullable().describe('Maximum upload size in bytes'),
+        minSize: z.int().min(1).describe('Minimum size in bytes of an upload that is not sent in one request'),
+        maxAppendSize: z.int().min(1).nullable().describe('Maximum content size of a single upload request in bytes'),
+        minAppendSize: z.int().min(0).nullable().describe('Minimum content size of a single upload request in bytes'),
+        maxAge: z.int().min(1).describe('Lifetime of an incomplete upload in seconds'),
+        chunkedUpload: z
+          .object({
+            enabled: configBool.default(true).describe('Enable chunked/resumable uploads').meta({ visibility: User }),
+            maxChunkSize: z.coerce
+              .number()
+              .int()
+              .min(1)
+              .max(100 * 1024 * 1024)
+              .describe('Maximum chunk size in bytes for chunked uploads')
+              .meta({ visibility: User }),
+          })
+          .meta({ id: 'AdminConfigChunkedUploadDto' }),
+      })
+      .refine(
+        ({ maxSize, minSize, maxAppendSize, minAppendSize }) =>
+          minSize <= (maxSize ?? Infinity) &&
+          (minAppendSize ?? 0) <= Math.min(maxAppendSize ?? Infinity, maxSize ?? Infinity),
+        'Minimum upload sizes must not exceed the maximum sizes',
+      )
+      .meta({ id: 'AdminConfigUploadDto' }),
     ffmpeg: AdminConfigFFmpegSchema,
     integrityChecks: z
       .object({
@@ -415,6 +442,7 @@ const AdminConfigSchemaWithVisibility = z
         clusterNewFaces: configBool.describe('Cluster new faces'),
         generateMemories: configBool.describe('Generate memories'),
         syncQuotaUsage: configBool.describe('Sync quota usage'),
+        removeStaleUploads: configBool.describe('Remove stale uploads'),
       })
       .meta({ id: 'AdminConfigNightlyTasksDto' }),
     trash: z
@@ -423,22 +451,6 @@ const AdminConfigSchemaWithVisibility = z
         days: z.int().min(0).describe('Days').meta({ visibility: User }),
       })
       .meta({ id: 'AdminConfigTrashDto' }),
-    upload: z
-      .object({
-        chunkedUpload: z
-          .object({
-            enabled: configBool.default(true).describe('Enable chunked/resumable uploads').meta({ visibility: User }),
-            maxChunkSize: z.coerce
-              .number()
-              .int()
-              .min(1)
-              .max(100 * 1024 * 1024)
-              .describe('Maximum chunk size in bytes for chunked uploads')
-              .meta({ visibility: User }),
-          })
-          .meta({ id: 'AdminConfigChunkedUploadDto' }),
-      })
-      .meta({ id: 'AdminConfigUploadDto' }),
     theme: z.object({ customCss: z.string().describe('Custom CSS for theming') }).meta({ id: 'AdminConfigThemeDto' }),
     library: z
       .object({
@@ -696,6 +708,17 @@ export const defaults = Object.freeze<SystemConfig>({
       keepLastAmount: 14,
     },
   },
+  upload: {
+    maxSize: null,
+    minSize: 1,
+    maxAppendSize: null,
+    minAppendSize: null,
+    maxAge: 259_200,
+    chunkedUpload: {
+      enabled: true,
+      maxChunkSize: 50 * 1024 * 1024,
+    },
+  },
   ffmpeg: {
     crf: 23,
     threads: 0,
@@ -878,16 +901,11 @@ export const defaults = Object.freeze<SystemConfig>({
     syncQuotaUsage: true,
     missingThumbnails: true,
     clusterNewFaces: true,
+    removeStaleUploads: true,
   },
   trash: {
     enabled: true,
     days: 30,
-  },
-  upload: {
-    chunkedUpload: {
-      enabled: true,
-      maxChunkSize: 50 * 1024 * 1024,
-    },
   },
   theme: {
     customCss: '',

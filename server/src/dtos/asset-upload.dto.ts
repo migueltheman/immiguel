@@ -1,98 +1,170 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
+import { HttpException, HttpStatus, UnsupportedMediaTypeException } from '@nestjs/common';
+import { DisplayString, Token, parseDictionary } from 'structured-headers';
 import z from 'zod';
-import { AssetMetadataUpsertItemSchema } from 'src/dtos/asset.dto.js';
-import { AssetVisibilitySchema } from 'src/enum.js';
-import { JsonParsed, isoDatetimeToDate, stringToBool } from 'src/validation.js';
+import { ExtraModel } from 'src/decorators.js';
+import { AssetVisibilitySchema, ImmichHeader } from 'src/enum.js';
+import { isoDatetimeToDate } from 'src/validation.js';
 
-export enum UploadStatus {
-  INITIALIZED = 'initialized',
-  IN_PROGRESS = 'in-progress',
-  COMPLETED = 'completed',
-  FAILED = 'failed',
+const MIN_RUFH_INTEROP_VERSION = 6;
+const MAX_RUFH_INTEROP_VERSION = 11;
+
+enum Header {
+  ContentEncoding = 'content-encoding',
+  ContentLength = 'content-length',
+  ContentType = 'content-type',
+  InteropVersion = 'upload-draft-interop-version',
+  ReprDigest = 'repr-digest',
+  UploadComplete = 'upload-complete',
+  UploadLength = 'upload-length',
+  UploadOffset = 'upload-offset',
 }
 
-/**
- * Default chunk size (50 MiB) to stay comfortably below Cloudflare's 100 MB
- * request-body limit while preventing too many round-trips for large files.
- */
-export const DEFAULT_UPLOAD_CHUNK_SIZE_BYTES = 50 * 1024 * 1024;
+const toWireKey = (name: string) => name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+const fromWireKey = (key: string) => key.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
-const UploadInitSchema = z
-  .object({
-    fileCreatedAt: isoDatetimeToDate.describe('File creation date'),
-    fileModifiedAt: isoDatetimeToDate.describe('File modification date'),
-    duration: z.coerce.number().int().min(0).optional().describe('Duration in milliseconds (for videos)'),
-    filename: z.string().describe('Filename'),
-    fileSize: z.coerce.number().int().positive().describe('Total size of the file in bytes'),
-    checksum: z.string().describe('Base64 or hex encoded SHA1 hash of the full file'),
-    isFavorite: stringToBool.optional().describe('Mark as favorite'),
-    visibility: AssetVisibilitySchema.optional(),
-    livePhotoVideoId: z.uuidv4().optional().describe('Live photo video ID'),
-    metadata: JsonParsed.pipe(z.array(AssetMetadataUpsertItemSchema)).optional().describe('Asset metadata items'),
-    chunkSize: z.coerce.number().int().positive().optional().describe('Requested chunk size in bytes'),
-  })
-  .meta({ id: 'AssetUploadInitDto' });
-
-const UploadChunkSchema = z
-  .object({
-    chunkSize: z.coerce.number().int().positive().optional().describe('Size of this chunk in bytes'),
-  })
-  .meta({ id: 'AssetUploadChunkDto' });
-
-const UploadCompleteSchema = z
-  .object({
-    fileCreatedAt: isoDatetimeToDate.optional().describe('File creation date'),
-    fileModifiedAt: isoDatetimeToDate.optional().describe('File modification date'),
-    duration: z.coerce.number().int().min(0).optional().describe('Duration in milliseconds (for videos)'),
-    isFavorite: stringToBool.optional().describe('Mark as favorite'),
-    visibility: AssetVisibilitySchema.optional(),
-    livePhotoVideoId: z.uuidv4().optional().describe('Live photo video ID'),
-    metadata: JsonParsed.pipe(z.array(AssetMetadataUpsertItemSchema)).optional().describe('Asset metadata items'),
-  })
-  .meta({ id: 'AssetUploadCompleteDto' });
-
-const UploadInitResponseSchema = z
-  .object({
-    uploadId: z.uuidv4().describe('Unique identifier for this upload session'),
-    chunkSize: z.number().int().positive().describe('Chunk size in bytes that the client should use'),
-    status: z.enum(UploadStatus).describe('Current status of the upload session'),
-    duplicate: z.boolean().optional().describe('Whether the asset already exists on the server'),
-    assetId: z.uuidv4().optional().describe('Existing asset ID if the upload is a duplicate'),
-  })
-  .meta({ id: 'AssetUploadInitResponseDto' });
-
-const UploadChunkResponseSchema = z
-  .object({
-    uploadId: z.uuidv4().describe('Unique identifier for this upload session'),
-    chunkIndex: z.number().int().nonnegative().describe('Index of the chunk that was just uploaded'),
-    received: z.number().int().nonnegative().describe('Total bytes received so far for this upload'),
-    status: z.enum(UploadStatus).describe('Current status of the upload session'),
-  })
-  .meta({ id: 'AssetUploadChunkResponseDto' });
-
-const UploadStatusResponseSchema = z
-  .object({
-    uploadId: z.uuidv4().describe('Unique identifier for this upload session'),
-    received: z.number().int().nonnegative().describe('Total bytes received so far for this upload'),
-    status: z.enum(UploadStatus).describe('Current status of the upload session'),
-  })
-  .meta({ id: 'AssetUploadStatusResponseDto' });
-
-const UploadSessionParamSchema = z.object({
-  uploadId: z.uuidv4(),
+const UploadAssetDataSchema = z.object({
+  fileCreatedAt: isoDatetimeToDate.describe('File creation date'),
+  fileModifiedAt: isoDatetimeToDate.describe('File modification date'),
+  originalFileName: z.string().min(1).describe('Original filename; non-ASCII names must be sent as a display string'),
+  isFavorite: z.boolean().optional().describe('Favorite status'),
+  visibility: AssetVisibilitySchema.optional(),
+  livePhotoVideoId: z.uuidv4().optional().describe('Live photo ID for assets from iOS devices'),
+  iCloudId: z.string().min(1).optional().describe('iCloud identifier for assets from iOS devices'),
 });
 
-const UploadChunkParamSchema = z.object({
-  uploadId: z.uuidv4(),
-  chunkIndex: z.coerce.number().int().nonnegative(),
+ExtraModel()(
+  class UploadAssetDataDto extends createZodDto(
+    z
+      .object(
+        Object.fromEntries(
+          Object.entries(UploadAssetDataSchema.shape).map(([name, schema]) => [toWireKey(name), schema]),
+        ),
+      )
+      .meta({ id: 'UploadAssetData' }),
+  ) {},
+);
+
+const toPlainValue = (value: unknown) =>
+  value instanceof DisplayString || value instanceof Token ? value.toString() : value;
+
+const structuredDictionary = z.string().transform((value, ctx) => {
+  try {
+    return Object.fromEntries(
+      [...parseDictionary(value)].map(([key, [item]]) => [fromWireKey(key), toPlainValue(item)]),
+    );
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'must be a valid structured dictionary' });
+    return z.NEVER;
+  }
 });
 
-export class UploadSessionParamDto extends createZodDto(UploadSessionParamSchema) {}
-export class UploadChunkParamDto extends createZodDto(UploadChunkParamSchema) {}
+const assetData = structuredDictionary.pipe(UploadAssetDataSchema);
 
-export class AssetUploadInitDto extends createZodDto(UploadInitSchema) {}
-export class AssetUploadChunkDto extends createZodDto(UploadChunkSchema) {}
-export class AssetUploadCompleteDto extends createZodDto(UploadCompleteSchema) {}
-export class AssetUploadInitResponseDto extends createZodDto(UploadInitResponseSchema) {}
-export class AssetUploadChunkResponseDto extends createZodDto(UploadChunkResponseSchema) {}
-export class AssetUploadStatusResponseDto extends createZodDto(UploadStatusResponseSchema) {}
+const checksum = structuredDictionary
+  .pipe(
+    z.object({
+      sha: z.instanceof(ArrayBuffer).refine((value) => value.byteLength === 20, `Invalid ${Header.ReprDigest} header`),
+    }),
+  )
+  .transform(({ sha }) => Buffer.from(sha));
+
+const sfItem = <T>(pattern: RegExp, parse: (value: string) => T) =>
+  z.string().transform((field) => {
+    const value = field.split(';', 1)[0];
+    // need to treat invalid values as absent
+    return pattern.test(value) ? parse(value) : undefined;
+  });
+
+const sfBoolean = sfItem(/^\?[01]$/, (value) => value === '?1').meta({ enum: ['?0', '?1'] });
+const sfInteger = sfItem(/^\d{1,15}$/, Number).meta({ type: 'integer', minimum: 0 });
+
+const interopVersion = sfInteger.meta({
+  minimum: MIN_RUFH_INTEROP_VERSION,
+  maximum: MAX_RUFH_INTEROP_VERSION,
+  description:
+    'Indicates the draft version of the RUFH protocol implemented by the client. Clients of the final RFC omit it.',
+});
+
+const uploadComplete = sfBoolean.describe('Structured boolean indicating whether this request completes the file.');
+
+const uploadLength = sfInteger.optional();
+
+const getContentLength = (headers: Record<string, unknown>) => {
+  const value = headers[Header.ContentLength];
+  if (value === undefined) {
+    throw new HttpException(`${Header.ContentLength} is required`, HttpStatus.LENGTH_REQUIRED);
+  }
+  return Number(value);
+};
+
+const StartUploadSchema = z
+  .looseObject({
+    [Header.InteropVersion]: interopVersion.optional(),
+    [ImmichHeader.AssetData]: assetData.meta({
+      description: 'RFC 9651 structured dictionary with the keys of UploadAssetData',
+      contentSchema: { $ref: '#/components/schemas/UploadAssetData' },
+      example:
+        'original-file-name="photo.jpg", file-created-at="2024-01-01T00:00:00Z", file-modified-at="2024-01-01T00:00:00Z"',
+    }),
+    [Header.ReprDigest]: checksum.describe(
+      'RFC 9651 structured dictionary containing an `sha` (bytesequence) checksum used to detect duplicate files and validate data integrity.',
+    ),
+    [Header.UploadLength]: uploadLength,
+    [Header.UploadComplete]: uploadComplete.optional(),
+  })
+  .transform((headers) => {
+    const contentLength = getContentLength(headers);
+    const complete = headers[Header.UploadComplete];
+    const version = headers[Header.InteropVersion];
+    // treat a missing version as the final RFC; unsupported versions get a conventional upload (draft Appendix B)
+    const isSupported =
+      version === undefined || (version >= MIN_RUFH_INTEROP_VERSION && version <= MAX_RUFH_INTEROP_VERSION);
+    // only offer resumption if the request includes Upload-Complete
+    const isResumable = isSupported && complete !== undefined;
+    const isComplete = !isSupported || (complete ?? true);
+    return {
+      contentLength,
+      isResumable,
+      version,
+      assetData: headers[ImmichHeader.AssetData],
+      checksum: headers[Header.ReprDigest],
+      uploadLength: headers[Header.UploadLength] ?? (isComplete ? contentLength : undefined),
+      isComplete,
+    };
+  })
+  .meta({ id: 'StartUploadDto' });
+
+export class StartUploadDto extends createZodDto(StartUploadSchema) {}
+
+const ResumeUploadSchema = z
+  .looseObject({
+    [Header.UploadLength]: uploadLength,
+    [Header.UploadOffset]: sfInteger
+      .pipe(z.number())
+      .describe(
+        'Non-negative byte offset indicating the starting position of the data in the request body within the entire file.',
+      ),
+    [Header.UploadComplete]: uploadComplete.pipe(z.boolean()),
+  })
+  .transform((headers) => {
+    const contentLength = getContentLength(headers);
+    if (headers[Header.ContentEncoding] !== undefined) {
+      throw new UnsupportedMediaTypeException(`${Header.ContentEncoding} is not allowed when appending`);
+    }
+    if (!/^application\/partial-upload\s*(;|$)/i.test(String(headers[Header.ContentType]))) {
+      throw new UnsupportedMediaTypeException(
+        `${Header.ContentType} must be application/partial-upload when appending`,
+      );
+    }
+
+    return {
+      contentLength,
+      uploadLength: headers[Header.UploadLength],
+      uploadOffset: headers[Header.UploadOffset],
+      uploadComplete: headers[Header.UploadComplete],
+    };
+  })
+  .meta({ id: 'ResumeUploadDto' });
+
+export class ResumeUploadDto extends createZodDto(ResumeUploadSchema) {}

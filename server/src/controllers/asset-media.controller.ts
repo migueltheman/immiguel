@@ -37,7 +37,7 @@ import {
   AssetUploadStatusResponseDto,
   UploadChunkParamDto,
   UploadSessionParamDto,
-} from 'src/dtos/asset-upload.dto.js';
+} from 'src/dtos/chunked-upload.dto.js';
 import { AssetDownloadOriginalDto } from 'src/dtos/asset.dto.js';
 import { type AuthDto } from 'src/dtos/auth.dto.js';
 import { ApiTag, ImmichHeader, Permission, RouteKey } from 'src/enum.js';

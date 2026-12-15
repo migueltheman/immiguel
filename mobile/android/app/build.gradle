@@ -37,13 +37,12 @@ android {
   }
 
   defaultConfig {
-    applicationId "com.sirentr0pyy.immiguel"
+    applicationId "app.alextran.immich"
     minSdk = 26
     targetSdk = flutter.targetSdkVersion
     versionCode flutter.versionCode
     versionName flutter.versionName
     resValue "string", "app_name", "Immiguel"
-    buildConfigField "boolean", "PASSKEYS", "true"
   }
 
   signingConfigs {
@@ -74,7 +73,7 @@ android {
       if (prNumber) {
         applicationIdSuffix ".pr${prNumber}"
         versionNameSuffix "-pr${prNumber}"
-        resValue "string", "app_name", "Immiguel PR ${prNumber}"
+        resValue "string", "app_name", "Immich PR ${prNumber}"
       }
     }
   }
@@ -96,8 +95,6 @@ dependencies {
   implementation libs.guava
   implementation libs.glide
   implementation libs.kotlinx.serialization.json
-  implementation libs.credentials
-  implementation libs.credentials.play.services.auth
 
   ksp libs.glide.ksp
   coreLibraryDesugaring libs.desugar.jdk.libs
@@ -118,6 +115,4 @@ dependencies {
 // This is uncommented in F-Droid build script
 //f configurations.all {
 //f     exclude group: 'com.google.android.gms'
-//f     exclude group: 'androidx.credentials', module: 'credentials-play-services-auth'
 //f }
-//f android.defaultConfig.buildConfigField "boolean", "PASSKEYS", "false"
