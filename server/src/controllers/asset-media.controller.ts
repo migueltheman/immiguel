@@ -156,7 +156,7 @@ export class AssetMediaController {
     description: 'Returns the current status and received byte count for a chunked upload.',
     history: new HistoryBuilder().added('v1').beta('v1').stable('v2'),
   })
-  getUploadStatus(
+  getChunkedUploadStatus(
     @Auth() auth: AuthDto,
     @Param() { uploadId }: UploadSessionParamDto,
   ): Promise<AssetUploadStatusResponseDto> {
@@ -170,7 +170,7 @@ export class AssetMediaController {
     description: 'Cancels and cleans up a chunked upload session.',
     history: new HistoryBuilder().added('v1').beta('v1').stable('v2'),
   })
-  cancelUpload(@Auth() auth: AuthDto, @Param() { uploadId }: UploadSessionParamDto): Promise<void> {
+  cancelChunkedUpload(@Auth() auth: AuthDto, @Param() { uploadId }: UploadSessionParamDto): Promise<void> {
     return this.service.cancelUpload(auth, uploadId);
   }
 

@@ -8693,7 +8693,7 @@ export function initUpload({ key, slug, assetUploadInitDto }: {
 /**
  * Cancel chunked upload
  */
-export function cancelUpload2({ key, slug, uploadId }: {
+export function cancelChunkedUpload({ key, slug, uploadId }: {
     key?: string;
     slug?: string;
     uploadId: string;
@@ -8750,7 +8750,7 @@ export function completeUpload({ key, slug, uploadId, assetUploadCompleteDto }: 
 /**
  * Get chunked upload status
  */
-export function getUploadStatus2({ key, slug, uploadId }: {
+export function getChunkedUploadStatus({ key, slug, uploadId }: {
     key?: string;
     slug?: string;
     uploadId: string;
