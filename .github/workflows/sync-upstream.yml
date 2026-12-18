@@ -124,6 +124,41 @@ jobs:
             fi
           done
 
+          # Auto-resolve docker-compose container_name vs upstream dependency image digest conflicts
+          for file in docker/docker-compose.yml docker/docker-compose.prod.yml; do
+            if git status --porcelain -- "$file" | grep -qE '^(UU|AA) '; then
+              echo "Resolving docker-compose image/container_name conflicts in $file..."
+              if python3 - "$file" << 'PYEOF'
+          import re, sys
+          path = sys.argv[1]
+          txt = open(path).read()
+          def repl(m):
+              ours, theirs = m.group(1).splitlines(), m.group(2).splitlines()
+              if not all(l.strip().startswith(('container_name:', 'image:')) for l in ours + theirs if l.strip()):
+                  return m.group(0)
+              out = []
+              for l in theirs:
+                  s = l.strip()
+                  if s.startswith('container_name:'):
+                      ours_cn = next((o for o in ours if o.strip().startswith('container_name:')), None)
+                      out.append(ours_cn if ours_cn else l)
+                  elif s.startswith('image:') and any('immiguel' in o for o in ours):
+                      ours_img = next((o for o in ours if o.strip().startswith('image:')), None)
+                      out.append(ours_img if ours_img else l)
+                  else:
+                      out.append(l)
+              return '\n'.join(out) + '\n'
+          new_txt = re.sub(r'<<<<<<< HEAD\n(.*?)=======\n(.*?)>>>>>>> [^\n]+\n', repl, txt, flags=re.S)
+          open(path, 'w').write(new_txt)
+          if '<<<<<<< ' in new_txt:
+              sys.exit(2)
+          PYEOF
+              then
+                git add -- "$file"
+              fi
+            fi
+          done
+
           # Auto-resolve OpenAPI spec via 3-way JSON merge when both sides add distinct schemas/endpoints
           if git status --porcelain -- open-api/immich-openapi-specs.json | grep -qE '^(UU|AA) '; then
             echo "Performing 3-way JSON merge on open-api/immich-openapi-specs.json..."
