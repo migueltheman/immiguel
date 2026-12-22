@@ -998,6 +998,7 @@ export type AlbumResponseDto = {
     albumUsers: AlbumUserResponseDto[];
     /** Number of assets */
     assetCount: number;
+    /** Only returned when retrieving a single album. Use the album contributions endpoint instead. */
     contributorCounts?: ContributorCountResponseDto[];
     /** Creation date */
     createdAt: string;
@@ -1081,6 +1082,12 @@ export type BulkIdResponseDto = {
     id: string;
     /** Whether operation succeeded */
     success: boolean;
+};
+export type AlbumContributionResponseDto = {
+    /** Number of assets the user added to the album */
+    assetCount: number;
+    /** User ID */
+    userId: string;
 };
 export type MapMarkerResponseDto = {
     /** City name */
@@ -4926,6 +4933,19 @@ export function addAssetsToAlbum({ id, bulkIdsDto }: {
         method: "PUT",
         body: bulkIdsDto
     })));
+}
+/**
+ * Retrieve album contributions
+ */
+export function getAlbumContributions({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AlbumContributionResponseDto[];
+    }>(`/albums/${encodeURIComponent(id)}/contributions`, {
+        ...opts
+    }));
 }
 /**
  * Retrieve album map markers
