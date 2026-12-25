@@ -1,9 +1,8 @@
 <script lang="ts">
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
-  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { cloneDeep } from 'lodash-es';
@@ -13,7 +12,6 @@
   const query = createPreloadedQuery(getAdminConfigQuery);
   const config = $derived(query.data);
 
-  const disabled = $derived(featureFlagsManager.value.configFile);
   let configToEdit = $state(cloneDeep(config));
 
   const MEGABYTE = 1024 * 1024;
@@ -49,7 +47,7 @@
       <div class="ms-4 mt-4 flex flex-col gap-4">
         <SettingSwitch
           title={$t('admin.upload_chunked_enabled_description')}
-          {disabled}
+          key="upload.chunkedUpload.enabled"
           bind:checked={configToEdit.upload.chunkedUpload.enabled}
         />
 
@@ -59,16 +57,17 @@
           inputType={SettingInputFieldType.NUMBER}
           label={$t('admin.upload_max_chunk_size')}
           description={$t('admin.upload_max_chunk_size_description')}
+          key="upload.chunkedUpload.maxChunkSize"
           bind:value={maxChunkSizeMb.value}
           min={1}
           max={100}
           step="0.01"
           required={true}
-          disabled={disabled || !configToEdit.upload.chunkedUpload.enabled}
+          disabled={!configToEdit.upload.chunkedUpload.enabled}
           isEdited={configToEdit.upload.chunkedUpload.maxChunkSize !== config.upload.chunkedUpload.maxChunkSize}
         />
 
-        <SettingButtonsRow bind:configToEdit keys={['upload']} {disabled} />
+        <SystemConfigButtonRow bind:configToEdit keys={['upload']} />
       </div>
     </form>
   </div>

@@ -121,7 +121,7 @@ export class AssetMediaController {
   uploadChunk(
     @Auth() auth: AuthDto,
     @Param() { uploadId, chunkIndex }: UploadChunkParamDto,
-    @UploadedFiles(new ParseFilePipe({ validators: [new FileNotEmptyValidator(['assetData'])] })) files: UploadFiles,
+    @UploadedFiles(new FileNotEmptyPipe(['assetData'])) files: UploadFiles,
   ): Promise<AssetUploadChunkResponseDto> {
     const { file } = getFiles(files);
     return this.service.uploadChunk(auth, uploadId, chunkIndex, file);
