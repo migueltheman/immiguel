@@ -31,7 +31,10 @@
 > - **Chunked Uploads**: Files larger than 50&nbsp;MB are sliced and uploaded incrementally with pause/resume capabilities, preventing `HTTP 413 (Payload Too Large)` errors behind Cloudflare.
 > - **Android Focused**: iOS support and related dependencies have been cleanly removed to streamline builds and maintenance.
 > - **Ready-to-use Docker Image**: Available at `ghcr.io/migueltheman/immiguel-server:latest`.
-> - **Release APK**: Built automatically and published as an artifact in GitHub Actions (`immiguel.apk`).
+> - **Release APK**: Published on [GitHub Releases](https://github.com/migueltheman/immiguel/releases) (`immiguel.apk`).
+
+> [!CAUTION]
+> **Android Signing Key Rotation (Reinstall Required)**: Starting from `v2026.12.25`, the Immiguel Android APK is signed with a new release key because the previous signing keystore was lost. If you already have an older version of Immiguel installed on Android, **you must uninstall the existing app before installing the new APK** (Android will reject an in-place update due to the signature mismatch). Your photos and data on the Immiguel server are not affected.
 
 > [!WARNING]
 > ⚠️ Always follow the [3-2-1](https://www.backblaze.com/blog/the-3-2-1-backup-strategy/) backup plan for your precious photos and videos!
